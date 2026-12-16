@@ -1,0 +1,6 @@
+{
+  "name": "Yusuf & Saliha",
+  "description": "Yusuf ve Saliha için aynı oyunda değişen 3D avatarlarla oynanan Mario tarzı 3D platform macera oyunu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

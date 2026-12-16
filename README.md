@@ -1,11 +1,23 @@
-<div align="center">
+# Yusuf & Saliha - 3D Macera Dünyası
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Yusuf ve Saliha için hazırlanmış, yüklenen fotoğraflardan oluşturulan 3 boyutlu avatarlara sahip Mario tarzı 3D Android platform oyunu.
 
-  <h1>Built with AI Studio</h2>
+## Özellikler
+- Tek uygulama içinde **Yusuf** ve **Saliha** arasında anlık avatar değişimi
+- Fotoğraflardan 3D kabartmalı yüz dokusu, saç ve kıyafet modellemeleri
+- OpenGL ES 2.0 tabanlı 3D platform dünyası, `?` blokları, altınlar, borular, düşmanlar ve kale bayrağı
+- Çoklu dokunmatik hareket + zıplama kontrolleri, ses efektleri ve yerel skor/bölüm kaydı
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## GitHub Actions Kurulum Bilgileri
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+Projedeki `.github/workflows/android-build.yml` iş akışı her `push`, `pull_request` veya manuel tetiklemede otomatik olarak çalışır:
 
-</div>
+1. **Otomatik Test ve Debug APK:**
+   - Ek bir ayar gerekmeden `debug.keystore.base64` dosyasını çözerek birim testlerini (`GameSimulationTest`) çalıştırır ve `yusuf-saliha-debug-apk` dosyasını oluşturur.
+   - Oluşan APK'yı GitHub **Actions > ilgili çalışma > Artifacts** bölümünden indirebilirsiniz.
+
+2. **İmzalı Release APK (İsteğe Bağlı Gizli Anahtarlar):**
+   GitHub deposunda **Settings > Secrets and variables > Actions** altına aşağıdaki gizli anahtarları (Repository Secrets) eklerseniz imzalı `Release APK` da otomatik üretilir:
+   - `KEYSTORE_BASE64`: `.jks` imza dosyanızın Base64 metni (`base64 -w 0 my-upload-key.jks`)
+   - `STORE_PASSWORD`: Keystore şifresi
+   - `KEY_PASSWORD`: `upload` alias anahtar şifresi
