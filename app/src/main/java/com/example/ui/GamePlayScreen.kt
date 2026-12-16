@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -71,9 +73,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -86,30 +90,36 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import kotlin.math.abs
-import kotlin.math.hypot
-import kotlin.math.roundToInt
 import com.example.R
+import com.example.data.CustomFaceStore
 import com.example.game3d.GameSimulation
 import com.example.game3d.Mario3DViewport
 import com.example.model.GameHudState
 import com.example.model.GamePhase
 import com.example.model.HeroAvatar
+import com.example.model.HeroCostume
 import com.example.ui.theme.BrickRed
 import com.example.ui.theme.DeepSlate
 import com.example.ui.theme.MeadowGreen
 import com.example.ui.theme.SkyBlueDark
 import com.example.ui.theme.SunnyGold
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 @Composable
 fun GamePlayScreen(
     simulation: GameSimulation,
     selectedHero: HeroAvatar,
+    selectedCostume: HeroCostume,
+    yusufFaceVersion: Int,
+    salihaFaceVersion: Int,
     hud: GameHudState,
     onHudTick: () -> Unit,
     onMoveAxisChanged: (Float) -> Unit,
     onJumpChanged: (Boolean) -> Unit,
     onSwitchHero: () -> Unit,
+    onCycleCostume: () -> Unit,
     onToggleMute: () -> Unit,
     onToggleCamera: () -> Unit,
     onPause: () -> Unit,
@@ -126,11 +136,16 @@ fun GamePlayScreen(
         }
     }
 
+    val activeFaceVersion = if (selectedHero == HeroAvatar.YUSUF) yusufFaceVersion else salihaFaceVersion
+
     Box(modifier = Modifier.fillMaxSize()) {
         // Real-time 3D OpenGL World
         Mario3DViewport(
             simulation = simulation,
             selectedHero = selectedHero,
+            selectedCostume = selectedCostume,
+            yusufFaceVersion = yusufFaceVersion,
+            salihaFaceVersion = salihaFaceVersion,
             cameraMode = hud.cameraMode,
             onHudTick = onHudTick,
             modifier = Modifier.fillMaxSize()
@@ -146,8 +161,11 @@ fun GamePlayScreen(
         ) {
             TopHudBar(
                 selectedHero = selectedHero,
+                selectedCostume = selectedCostume,
+                activeFaceVersion = activeFaceVersion,
                 hud = hud,
                 onSwitchHero = onSwitchHero,
+                onCycleCostume = onCycleCostume,
                 onToggleMute = onToggleMute,
                 onToggleCamera = onToggleCamera,
                 onPause = onPause
@@ -174,8 +192,11 @@ fun GamePlayScreen(
         ) {
             GamePhaseOverlay(
                 selectedHero = selectedHero,
+                selectedCostume = selectedCostume,
+                activeFaceVersion = activeFaceVersion,
                 hud = hud,
                 onSwitchHero = onSwitchHero,
+                onCycleCostume = onCycleCostume,
                 onResume = onResume,
                 onRestart = onRestart,
                 onNextLevel = onNextLevel,
@@ -186,10 +207,43 @@ fun GamePlayScreen(
 }
 
 @Composable
+private fun HeroThumbImage(
+    hero: HeroAvatar,
+    faceVersion: Int,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val customBitmap = remember(hero, faceVersion) {
+        if (faceVersion > 0 && CustomFaceStore.hasCustomFace(context, hero)) {
+            BitmapFactory.decodeFile(CustomFaceStore.cardFile(context, hero).absolutePath)?.asImageBitmap()
+        } else null
+    }
+
+    if (customBitmap != null) {
+        Image(
+            bitmap = customBitmap,
+            contentDescription = stringResource(hero.contentDescResId),
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+    } else {
+        Image(
+            painter = painterResource(id = hero.faceDrawableResId),
+            contentDescription = stringResource(hero.contentDescResId),
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
 private fun TopHudBar(
     selectedHero: HeroAvatar,
+    selectedCostume: HeroCostume,
+    activeFaceVersion: Int,
     hud: GameHudState,
     onSwitchHero: () -> Unit,
+    onCycleCostume: () -> Unit,
     onToggleMute: () -> Unit,
     onToggleCamera: () -> Unit,
     onPause: () -> Unit
@@ -201,10 +255,19 @@ private fun TopHudBar(
             // Single sleek Landscape HUD Bar leaving maximum open 3D view
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                HeroSwitchChip(selectedHero = selectedHero, onSwitchHero = onSwitchHero)
+                HeroSwitchChip(
+                    selectedHero = selectedHero,
+                    faceVersion = activeFaceVersion,
+                    onSwitchHero = onSwitchHero
+                )
+
+                CostumeSwitchChip(
+                    selectedCostume = selectedCostume,
+                    onCycleCostume = onCycleCostume
+                )
 
                 StatsPill(hud = hud)
 
@@ -228,7 +291,17 @@ private fun TopHudBar(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HeroSwitchChip(selectedHero = selectedHero, onSwitchHero = onSwitchHero)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HeroSwitchChip(
+                            selectedHero = selectedHero,
+                            faceVersion = activeFaceVersion,
+                            onSwitchHero = onSwitchHero
+                        )
+                        CostumeSwitchChip(
+                            selectedCostume = selectedCostume,
+                            onCycleCostume = onCycleCostume
+                        )
+                    }
                     StatsPill(hud = hud)
                 }
 
@@ -258,6 +331,7 @@ private fun TopHudBar(
 @Composable
 private fun HeroSwitchChip(
     selectedHero: HeroAvatar,
+    faceVersion: Int,
     onSwitchHero: () -> Unit
 ) {
     Surface(
@@ -266,21 +340,21 @@ private fun HeroSwitchChip(
         border = BorderStroke(2.dp, selectedHero.primaryColor),
         shadowElevation = 6.dp,
         modifier = Modifier
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(28.dp))
             .clickable(onClick = onSwitchHero)
             .testTag("btn_switch_hero")
     ) {
         Row(
-            modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+            modifier = Modifier.padding(start = 6.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Image(
-                painter = painterResource(id = selectedHero.faceDrawableResId),
-                contentDescription = stringResource(selectedHero.contentDescResId),
-                contentScale = ContentScale.Crop,
+            HeroThumbImage(
+                hero = selectedHero,
+                faceVersion = faceVersion,
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
                     .border(2.dp, selectedHero.primaryColor, CircleShape)
             )
@@ -288,7 +362,8 @@ private fun HeroSwitchChip(
                 Text(
                     text = stringResource(selectedHero.nameResId),
                     style = MaterialTheme.typography.labelLarge,
-                    color = selectedHero.primaryColor
+                    color = selectedHero.primaryColor,
+                    maxLines = 1
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -298,7 +373,7 @@ private fun HeroSwitchChip(
                         imageVector = Icons.Filled.SwapHoriz,
                         contentDescription = null,
                         tint = DeepSlate,
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(12.dp)
                     )
                     Text(
                         text = stringResource(R.string.switch_hero),
@@ -313,6 +388,43 @@ private fun HeroSwitchChip(
 }
 
 @Composable
+private fun CostumeSwitchChip(
+    selectedCostume: HeroCostume,
+    onCycleCostume: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = Color.White.copy(alpha = 0.92f),
+        border = BorderStroke(2.dp, selectedCostume.badgeColor),
+        shadowElevation = 5.dp,
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onCycleCostume)
+            .testTag("btn_switch_costume")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Checkroom,
+                contentDescription = stringResource(R.string.switch_costume),
+                tint = selectedCostume.badgeColor,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = stringResource(selectedCostume.shortNameResId),
+                style = MaterialTheme.typography.labelLarge,
+                color = DeepSlate,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
 private fun StatsPill(hud: GameHudState) {
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -320,9 +432,9 @@ private fun StatsPill(hud: GameHudState) {
         shadowElevation = 5.dp
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (i in 1..3) {
@@ -330,7 +442,7 @@ private fun StatsPill(hud: GameHudState) {
                         imageVector = if (i <= hud.lives) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                         contentDescription = null,
                         tint = if (i <= hud.lives) BrickRed else Color(0xFFCBD5E1),
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
@@ -343,7 +455,7 @@ private fun StatsPill(hud: GameHudState) {
                     imageVector = Icons.Filled.MonetizationOn,
                     contentDescription = null,
                     tint = SunnyGold,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(17.dp)
                 )
                 Text(
                     text = "${hud.coinsCollected}",
@@ -374,7 +486,7 @@ private fun LevelProgressPill(
         shadowElevation = 3.dp,
         modifier = modifier
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -423,7 +535,7 @@ private fun HudActionButtons(
     onPause: () -> Unit
 ) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
@@ -437,15 +549,15 @@ private fun HudActionButtons(
                 .testTag("btn_camera_toggle")
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(
                     imageVector = Icons.Filled.CameraAlt,
                     contentDescription = stringResource(R.string.camera_3d_mode),
                     tint = SkyBlueDark,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(17.dp)
                 )
                 Text(
                     text = hud.cameraMode.label,
@@ -503,14 +615,12 @@ private fun GameControlsOverlay(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom
     ) {
-        // Left-side Smooth Analog Virtual Joystick
         VirtualJoystick(
             heroColor = heroColor,
             onAxisXChanged = onMoveAxisChanged,
             modifier = Modifier.testTag("joystick_move")
         )
 
-        // Right-side Big Bouncy Jump Button
         HoldableGamePadButton(
             icon = Icons.Filled.ArrowUpward,
             contentDesc = stringResource(R.string.cd_jump),
@@ -585,7 +695,6 @@ private fun VirtualJoystick(
                 }
             }
     ) {
-        // Outer Frosted Joystick Base Ring
         Surface(
             shape = CircleShape,
             color = Color.White.copy(alpha = if (isActive) 0.42f else 0.30f),
@@ -618,7 +727,6 @@ private fun VirtualJoystick(
             }
         }
 
-        // Inner Draggable Thumb Stick Knob
         Surface(
             shape = CircleShape,
             color = if (isActive) heroColor else Color.White.copy(alpha = 0.94f),
@@ -688,8 +796,11 @@ private fun HoldableGamePadButton(
 @Composable
 private fun GamePhaseOverlay(
     selectedHero: HeroAvatar,
+    selectedCostume: HeroCostume,
+    activeFaceVersion: Int,
     hud: GameHudState,
     onSwitchHero: () -> Unit,
+    onCycleCostume: () -> Unit,
     onResume: () -> Unit,
     onRestart: () -> Unit,
     onNextLevel: () -> Unit,
@@ -701,25 +812,24 @@ private fun GamePhaseOverlay(
         shadowElevation = 16.dp,
         border = BorderStroke(3.dp, selectedHero.primaryColor),
         modifier = Modifier
-            .padding(24.dp)
-            .widthIn(max = 380.dp)
+            .padding(20.dp)
+            .widthIn(max = 390.dp)
             .fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Image(
-                painter = painterResource(id = selectedHero.faceDrawableResId),
-                contentDescription = stringResource(selectedHero.contentDescResId),
-                contentScale = ContentScale.Crop,
+            HeroThumbImage(
+                hero = selectedHero,
+                faceVersion = activeFaceVersion,
                 modifier = Modifier
-                    .size(76.dp)
+                    .size(68.dp)
                     .clip(CircleShape)
                     .border(3.dp, selectedHero.primaryColor, CircleShape)
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             val title = when (hud.phase) {
                 GamePhase.PAUSED -> stringResource(R.string.pause_title)
@@ -730,65 +840,90 @@ private fun GamePhaseOverlay(
             }
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.titleLarge,
                 color = SkyBlueDark,
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // Score summary row
             Row(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = SunnyGold, modifier = Modifier.size(20.dp))
-                    Text(text = "${hud.score}", style = MaterialTheme.typography.titleLarge, color = DeepSlate)
+                    Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = SunnyGold, modifier = Modifier.size(18.dp))
+                    Text(text = "${hud.score}", style = MaterialTheme.typography.titleMedium, color = DeepSlate)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Filled.MonetizationOn, contentDescription = null, tint = SunnyGold, modifier = Modifier.size(20.dp))
-                    Text(text = "${hud.coinsCollected}", style = MaterialTheme.typography.titleLarge, color = DeepSlate)
+                    Icon(Icons.Filled.MonetizationOn, contentDescription = null, tint = SunnyGold, modifier = Modifier.size(18.dp))
+                    Text(text = "${hud.coinsCollected}", style = MaterialTheme.typography.titleMedium, color = DeepSlate)
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             when (hud.phase) {
                 GamePhase.PAUSED -> {
                     Button(
                         onClick = onResume,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MeadowGreen),
-                        contentPadding = PaddingValues(vertical = 12.dp),
+                        contentPadding = PaddingValues(vertical = 10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .testTag("btn_resume")
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.resume_game), style = MaterialTheme.typography.labelLarge)
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = onSwitchHero,
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier.fillMaxWidth()
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Filled.SwapHoriz, contentDescription = null, tint = selectedHero.primaryColor)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (selectedHero == HeroAvatar.YUSUF) "Saliha ile Devam Et" else "Yusuf ile Devam Et",
-                            color = selectedHero.primaryColor,
-                            style = MaterialTheme.typography.labelLarge
-                        )
+                        OutlinedButton(
+                            onClick = onSwitchHero,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Filled.SwapHoriz, contentDescription = null, tint = selectedHero.primaryColor, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (selectedHero == HeroAvatar.YUSUF) "Saliha" else "Yusuf",
+                                color = selectedHero.primaryColor,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onCycleCostume,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Filled.Checkroom, contentDescription = null, tint = selectedCostume.badgeColor, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(selectedCostume.shortNameResId),
+                                color = selectedCostume.badgeColor,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = onRestart,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .testTag("btn_restart")
                     ) {
                         Icon(Icons.Filled.Refresh, contentDescription = null)
@@ -800,23 +935,25 @@ private fun GamePhaseOverlay(
                 GamePhase.LEVEL_COMPLETE -> {
                     Button(
                         onClick = onNextLevel,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MeadowGreen),
-                        contentPadding = PaddingValues(vertical = 12.dp),
+                        contentPadding = PaddingValues(vertical = 10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .testTag("btn_next_level")
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.next_level), style = MaterialTheme.typography.labelLarge)
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = onRestart,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .testTag("btn_restart")
                     ) {
                         Icon(Icons.Filled.Refresh, contentDescription = null)
@@ -828,11 +965,12 @@ private fun GamePhaseOverlay(
                 GamePhase.ALL_COMPLETE, GamePhase.GAME_OVER -> {
                     Button(
                         onClick = onRestart,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = selectedHero.primaryColor),
-                        contentPadding = PaddingValues(vertical = 12.dp),
+                        contentPadding = PaddingValues(vertical = 10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .testTag("btn_restart")
                     ) {
                         Icon(Icons.Filled.Refresh, contentDescription = null)
@@ -844,13 +982,14 @@ private fun GamePhaseOverlay(
                 GamePhase.PLAYING -> Unit
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             OutlinedButton(
                 onClick = onBackToMenu,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .testTag("btn_back_menu")
             ) {
                 Icon(Icons.Filled.Home, contentDescription = null)

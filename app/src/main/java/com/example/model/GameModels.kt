@@ -5,7 +5,9 @@ import com.example.R
 
 enum class GameScreen {
     CHARACTER_SELECT,
-    GAME_PLAY
+    GAME_PLAY,
+    BOXING_LOBBY,
+    BOXING_ARENA
 }
 
 enum class GamePhase {
@@ -14,6 +16,25 @@ enum class GamePhase {
     LEVEL_COMPLETE,
     GAME_OVER,
     ALL_COMPLETE
+}
+
+enum class BoxingPhase {
+    FIGHTING,
+    PAUSED,
+    KO_WIN,
+    KO_LOSS,
+    TIME_WIN,
+    TIME_LOSS
+}
+
+enum class BoxingAction {
+    IDLE,
+    JAB_LEFT,
+    CROSS_RIGHT,
+    UPPERCUT,
+    BLOCK,
+    DODGE,
+    HURT
 }
 
 enum class CameraMode(val label: String) {
@@ -109,8 +130,58 @@ data class GameHudState(
 
 data class PlayerProgress(
     val selectedHero: HeroAvatar = HeroAvatar.YUSUF,
+    val selectedCostume: HeroCostume = HeroCostume.ORIGINAL,
     val bestScore: Int = 0,
     val totalCoins: Int = 0,
     val highestUnlockedLevel: Int = 1,
-    val isMuted: Boolean = false
+    val isMuted: Boolean = false,
+    val yusufCustomFaceVersion: Int = 0,
+    val salihaCustomFaceVersion: Int = 0,
+    val updateRepoSlug: String = ""
+) {
+    fun customFaceVersion(hero: HeroAvatar): Int =
+        if (hero == HeroAvatar.YUSUF) yusufCustomFaceVersion else salihaCustomFaceVersion
+}
+
+data class AppUpdateInfo(
+    val versionTag: String,
+    val title: String,
+    val changelog: String,
+    val downloadUrl: String,
+    val releasePageUrl: String
+)
+
+sealed interface UpdateStatus {
+    data object Idle : UpdateStatus
+    data object Checking : UpdateStatus
+    data object NoRepoConfigured : UpdateStatus
+    data class UpToDate(val currentVersion: String) : UpdateStatus
+    data class UpdateAvailable(val info: AppUpdateInfo) : UpdateStatus
+    data class Error(val message: String) : UpdateStatus
+}
+
+data class BoxingDamageText(
+    val id: Int,
+    val text: String,
+    val isCritical: Boolean,
+    val isBlocked: Boolean,
+    val targetIsOpponent: Boolean,
+    val age: Float,
+    val offsetXFraction: Float
+)
+
+data class BoxingHudState(
+    val playerHp: Int = 100,
+    val opponentHp: Int = 100,
+    val maxHp: Int = 100,
+    val playerStamina: Float = 1f,
+    val opponentStamina: Float = 1f,
+    val playerCombo: Int = 0,
+    val roundTimeSec: Int = 90,
+    val phase: BoxingPhase = BoxingPhase.FIGHTING,
+    val opponentHero: HeroAvatar = HeroAvatar.SALIHA,
+    val opponentCostume: HeroCostume = HeroCostume.ORIGINAL,
+    val isLanMatch: Boolean = false,
+    val isMuted: Boolean = false,
+    val popups: List<BoxingDamageText> = emptyList()
 )

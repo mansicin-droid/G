@@ -1,16 +1,20 @@
 package com.example.game3d
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import android.opengl.Matrix
 import com.example.R
+import com.example.data.CustomFaceStore
 import com.example.model.BlockType
 import com.example.model.CameraMode
 import com.example.model.DecorType
 import com.example.model.HeroAvatar
+import com.example.model.HeroCostume
+import java.io.File
 import java.nio.FloatBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -28,7 +32,19 @@ class Mario3DRenderer(
     var activeHero: HeroAvatar = HeroAvatar.YUSUF
 
     @Volatile
+    var activeCostume: HeroCostume = HeroCostume.ORIGINAL
+
+    @Volatile
     var cameraMode: CameraMode = CameraMode.ANGLED_3D
+
+    @Volatile
+    var yusufFaceVersion: Int = 0
+
+    @Volatile
+    var salihaFaceVersion: Int = 0
+
+    private var loadedYusufFaceVersion: Int = -1
+    private var loadedSalihaFaceVersion: Int = -1
 
     private lateinit var litProgram: LitColorProgram
     private lateinit var texProgram: TexturedQuadProgram
@@ -123,16 +139,19 @@ class Mario3DRenderer(
         )
 
         yusufTextures = HeroTextures(
-            headTexId = loadTexture(R.drawable.head_yusuf),
-            hairTexId = loadTexture(R.drawable.hair_yusuf),
+            headTexId = 0,
+            hairTexId = 0,
             shirtTexId = loadTexture(R.drawable.shirt_yusuf),
             hoodieTexId = loadTexture(R.drawable.hoodie_yusuf)
         )
         salihaTextures = HeroTextures(
-            headTexId = loadTexture(R.drawable.head_saliha),
-            hairTexId = loadTexture(R.drawable.hair_saliha),
+            headTexId = 0,
+            hairTexId = 0,
             shirtTexId = loadTexture(R.drawable.shirt_saliha)
         )
+        loadedYusufFaceVersion = -1
+        loadedSalihaFaceVersion = -1
+        syncHeroFaceTexturesIfNeeded()
 
         lastFrameNs = System.nanoTime()
     }
@@ -157,6 +176,8 @@ class Mario3DRenderer(
             hudTickAccumulator = 0f
             onHudUpdate()
         }
+
+        syncHeroFaceTexturesIfNeeded()
 
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
 
@@ -248,9 +269,9 @@ class Mario3DRenderer(
             // 8. Draw 3D Particles
             drawParticles(sim)
 
-            // 9. Draw Detailed Photo-Textured 3D Yusuf or Saliha Hero Avatar!
+            // 9. Draw Detailed Photo-Textured 3D Yusuf or Saliha Hero Avatar with Selected Costume!
             val heroTex = if (activeHero == HeroAvatar.YUSUF) yusufTextures else salihaTextures
-            heroCharacter3D.draw(sim, activeHero, heroTex, vpMatrix)
+            heroCharacter3D.draw(sim, activeHero, activeCostume, heroTex, vpMatrix)
         }
     }
 
@@ -438,14 +459,71 @@ class Mario3DRenderer(
         mesh.draw(litProgram)
     }
 
+    private fun syncHeroFaceTexturesIfNeeded() {
+        val targetYusufVer = yusufFaceVersion
+        if (loadedYusufFaceVersion != targetYusufVer) {
+            loadedYusufFaceVersion = targetYusufVer
+            deleteTextureIfValid(yusufTextures.headTexId)
+            deleteTextureIfValid(yusufTextures.hairTexId)
+            val useCustom = targetYusufVer > 0 && CustomFaceStore.hasCustomFace(context, HeroAvatar.YUSUF)
+            val headId = if (useCustom) {
+                loadTextureFromFile(CustomFaceStore.headFile(context, HeroAvatar.YUSUF))
+            } else 0
+            val hairId = if (useCustom && CustomFaceStore.hairFile(context, HeroAvatar.YUSUF).exists()) {
+                loadTextureFromFile(CustomFaceStore.hairFile(context, HeroAvatar.YUSUF))
+            } else 0
+            yusufTextures = yusufTextures.copy(
+                headTexId = if (headId != 0) headId else loadTexture(R.drawable.head_yusuf),
+                hairTexId = if (hairId != 0) hairId else loadTexture(R.drawable.hair_yusuf)
+            )
+        }
+
+        val targetSalihaVer = salihaFaceVersion
+        if (loadedSalihaFaceVersion != targetSalihaVer) {
+            loadedSalihaFaceVersion = targetSalihaVer
+            deleteTextureIfValid(salihaTextures.headTexId)
+            deleteTextureIfValid(salihaTextures.hairTexId)
+            val useCustom = targetSalihaVer > 0 && CustomFaceStore.hasCustomFace(context, HeroAvatar.SALIHA)
+            val headId = if (useCustom) {
+                loadTextureFromFile(CustomFaceStore.headFile(context, HeroAvatar.SALIHA))
+            } else 0
+            val hairId = if (useCustom && CustomFaceStore.hairFile(context, HeroAvatar.SALIHA).exists()) {
+                loadTextureFromFile(CustomFaceStore.hairFile(context, HeroAvatar.SALIHA))
+            } else 0
+            salihaTextures = salihaTextures.copy(
+                headTexId = if (headId != 0) headId else loadTexture(R.drawable.head_saliha),
+                hairTexId = if (hairId != 0) hairId else loadTexture(R.drawable.hair_saliha)
+            )
+        }
+    }
+
+    private fun deleteTextureIfValid(texId: Int) {
+        if (texId != 0) {
+            GLES20.glDeleteTextures(1, intArrayOf(texId), 0)
+        }
+    }
+
+    private fun loadTextureFromFile(file: File): Int {
+        if (!file.exists()) return 0
+        val opts = BitmapFactory.Options().apply { inScaled = false }
+        val bmp = BitmapFactory.decodeFile(file.absolutePath, opts) ?: return 0
+        return uploadBitmapAsTexture(bmp)
+    }
+
     private fun loadTexture(resId: Int): Int {
+        val opts = BitmapFactory.Options().apply { inScaled = false }
+        val bmp = BitmapFactory.decodeResource(context.resources, resId, opts) ?: return 0
+        return uploadBitmapAsTexture(bmp)
+    }
+
+    private fun uploadBitmapAsTexture(bmp: Bitmap): Int {
         val textures = IntArray(1)
         GLES20.glGenTextures(1, textures, 0)
         val texId = textures[0]
-        if (texId == 0) return 0
-
-        val opts = BitmapFactory.Options().apply { inScaled = false }
-        val bmp = BitmapFactory.decodeResource(context.resources, resId, opts) ?: return 0
+        if (texId == 0) {
+            bmp.recycle()
+            return 0
+        }
 
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texId)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)

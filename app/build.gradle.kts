@@ -16,8 +16,10 @@ android {
     applicationId = "com.aistudio.yusufsaliha.mrxkqp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: 1
+    versionName = providers.gradleProperty("appVersionName").orNull ?: "1.0"
+    val updateRepo = (providers.gradleProperty("updateRepo").orNull ?: "").replace("\"", "")
+    buildConfigField("String", "UPDATE_REPO_SLUG", "\"$updateRepo\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -99,9 +101,11 @@ dependencies {
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.datastore.preferences)
+  implementation(libs.androidx.exifinterface)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
+  implementation(libs.mlkit.face.detection)
   // implementation(libs.androidx.navigation.compose)
   // implementation(libs.androidx.room.ktx)
   // implementation(libs.androidx.room.runtime)

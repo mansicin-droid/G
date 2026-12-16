@@ -18,11 +18,15 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.model.CameraMode
 import com.example.model.HeroAvatar
+import com.example.model.HeroCostume
 
 @Composable
 fun Mario3DViewport(
     simulation: GameSimulation,
     selectedHero: HeroAvatar,
+    selectedCostume: HeroCostume,
+    yusufFaceVersion: Int,
+    salihaFaceVersion: Int,
     cameraMode: CameraMode,
     onHudTick: () -> Unit,
     modifier: Modifier = Modifier
@@ -40,6 +44,15 @@ fun Mario3DViewport(
 
     LaunchedEffect(selectedHero) {
         renderer.activeHero = selectedHero
+    }
+
+    LaunchedEffect(selectedCostume) {
+        renderer.activeCostume = selectedCostume
+    }
+
+    LaunchedEffect(yusufFaceVersion, salihaFaceVersion) {
+        renderer.yusufFaceVersion = yusufFaceVersion
+        renderer.salihaFaceVersion = salihaFaceVersion
     }
 
     LaunchedEffect(cameraMode) {

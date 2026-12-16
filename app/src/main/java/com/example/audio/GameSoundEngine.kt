@@ -82,6 +82,28 @@ class GameSoundEngine {
         }
     }
 
+    fun playPunchSwing() {
+        if (isMuted) return
+        playToneSweep(startHz = 440.0, endHz = 180.0, durationMs = 75, volume = 0.20f)
+    }
+
+    fun playPunchHit(heavy: Boolean) {
+        if (isMuted) return
+        if (heavy) {
+            playToneSweep(startHz = 210.0, endHz = 62.0, durationMs = 180, volume = 0.38f)
+        } else {
+            playToneSweep(startHz = 280.0, endHz = 95.0, durationMs = 110, volume = 0.30f)
+        }
+    }
+
+    fun playBoxingBell() {
+        if (isMuted) return
+        scope.launch {
+            playSingleTone(880.0, 140, 0.28f)
+            playSingleTone(1320.0, 280, 0.24f)
+        }
+    }
+
     private fun playToneSweep(startHz: Double, endHz: Double, durationMs: Int, volume: Float) {
         scope.launch {
             val sampleRate = 22050

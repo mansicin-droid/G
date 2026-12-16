@@ -1,4 +1,4 @@
-name: Android Build & APK
+name: Android Build & Auto-Update Release
 
 on:
   push:
@@ -7,9 +7,12 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
-    name: Build Debug & Release APK
+    name: Build, Test & Publish Update
     runs-on: ubuntu-latest
 
     steps:
@@ -45,17 +48,36 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      - name: Compute release version
+        id: ver
+        run: |
+          VCODE=$((100 + GITHUB_RUN_NUMBER))
+          VNAME="1.0.${GITHUB_RUN_NUMBER}"
+          echo "version_code=$VCODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VNAME" >> "$GITHUB_OUTPUT"
+          COMMIT_MSG=$(git log -1 --pretty=%B | head -n 5)
+          {
+            echo "changelog<<EOF"
+            echo "Otomatik Güncelleme v$VNAME"
+            echo ""
+            echo "$COMMIT_MSG"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest --tests "com.example.GameSimulationTest"
+        run: ./gradlew :app:testDebugUnitTest --tests "com.example.GameSimulationTest" --tests "com.example.BoxingSimulationTest" --tests "com.example.AppUpdateCheckerTest"
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug
+        run: ./gradlew :app:assembleDebug -PappVersionCode=${{ steps.ver.outputs.version_code }} -PappVersionName=${{ steps.ver.outputs.version_name }} -PupdateRepo=${{ github.repository }}
+
+      - name: Prepare Debug Release Asset
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/yusuf-saliha-debug.apk
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: yusuf-saliha-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/yusuf-saliha-debug.apk
 
       - name: Build Signed Release APK (when release secrets are configured)
         env:
@@ -66,7 +88,8 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
             export KEYSTORE_PATH="$PWD/my-upload-key.jks"
-            ./gradlew :app:assembleRelease
+            ./gradlew :app:assembleRelease -PappVersionCode=${{ steps.ver.outputs.version_code }} -PappVersionName=${{ steps.ver.outputs.version_name }} -PupdateRepo=${{ github.repository }}
+            cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/yusuf-saliha-release.apk
           else
             echo "Release signing secrets not configured; skipping release APK."
           fi
@@ -76,5 +99,18 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: yusuf-saliha-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: app/build/outputs/apk/release/yusuf-saliha-release.apk
           if-no-files-found: ignore
+
+      - name: Publish GitHub Release for In-App Auto-Update
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version_name }}
+          name: Yusuf & Saliha v${{ steps.ver.outputs.version_name }}
+          body: ${{ steps.ver.outputs.changelog }}
+          make_latest: true
+          files: |
+            app/build/outputs/apk/release/yusuf-saliha-release.apk
+            app/build/outputs/apk/debug/yusuf-saliha-debug.apk
+          fail_on_unmatched_files: false
