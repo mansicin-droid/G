@@ -13,7 +13,7 @@ Yusuf ve Saliha için hazırlanmış, yüklenen fotoğraflardan oluşturulan 3 b
 Projedeki `.github/workflows/android-build.yml` iş akışı her `push`, `pull_request` veya manuel tetiklemede otomatik olarak çalışır:
 
 1. **Otomatik Test ve Debug APK:**
-   - Ek bir ayar gerekmeden `debug.keystore.base64` dosyasını çözerek birim testlerini (`GameSimulationTest`) çalıştırır ve `yusuf-saliha-debug-apk` dosyasını oluşturur.
+   - Ek bir ayar gerekmeden `debug.keystore` anahtarını hazırlar (yoksa otomatik oluşturur), birim testlerini (`GameSimulationTest`) çalıştırır ve `yusuf-saliha-debug-apk` dosyasını üretir.
    - Oluşan APK'yı GitHub **Actions > ilgili çalışma > Artifacts** bölümünden indirebilirsiniz.
 
 2. **İmzalı Release APK (İsteğe Bağlı Gizli Anahtarlar):**
